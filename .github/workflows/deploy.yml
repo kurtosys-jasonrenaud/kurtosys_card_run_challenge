@@ -51,6 +51,9 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - run: test -n "$VITE_API_URL" || { echo "Set the VITE_API_URL repository variable"; exit 1; }
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
       - run: npm run build -w @card-run/web
         env:
           VITE_BASE: /${{ github.event.repository.name }}/
