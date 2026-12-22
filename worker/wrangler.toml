@@ -1,0 +1,30 @@
+name = "card-run-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[vars]
+# The GitHub Pages origin. Local development adds localhost in worker/.env.
+ALLOWED_ORIGINS = "https://kurtosys-jasonrenaud.github.io"
+# Where Strava sends people back to after connecting.
+SITE_URL = "https://kurtosys-jasonrenaud.github.io/kurtosys_card_run_challenge/"
+
+# Secrets (npx wrangler secret put <NAME>): INVITE_CODE, SESSION_SIGNING_KEY, ADMIN_IDS,
+# STRAVA_CLIENT_ID, STRAVA_CLIENT_SECRET, TOKEN_ENC_KEY, STRAVA_WEBHOOK_VERIFY_TOKEN.
+# ADMIN_IDS is a secret so deploys never reset it: comma-separated person IDs from the You section.
+
+[[kv_namespaces]]
+binding = "KV"
+id = "e9191f0049d441a4b1fd9d97bfddc905"
+
+# Joining and recovery: 5 tries a minute per IP address.
+[[ratelimits]]
+name = "AUTH_LIMIT"
+namespace_id = "2701"
+simple = { limit = 5, period = 60 }
+
+# Logging runs, levels and cards: 30 a minute per person.
+[[ratelimits]]
+name = "WRITE_LIMIT"
+namespace_id = "2702"
+simple = { limit = 30, period = 60 }

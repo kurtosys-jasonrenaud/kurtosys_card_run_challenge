@@ -1,0 +1,58 @@
+export function Privacy() {
+  return (
+    <section id="privacy" className="band band--cloud" aria-labelledby="privacy-heading">
+      <div className="wrap">
+      <h2 id="privacy-heading">Privacy</h2>
+      <p className="lede">This site stores as little as it can, and everything is deleted after the challenge.</p>
+
+      <h3>What we store</h3>
+      <ul>
+        <li>The name you choose and your default level.</li>
+        <li>The runs you log: the date, and the distance or time.</li>
+        <li>The level you chose for each run.</li>
+        <li>A scrambled form (a hash) of your recovery code. We cannot read the code itself.</li>
+      </ul>
+      <p>
+        We do not store your email address, your location or any password. Your browser keeps a sign-in token so you
+        stay signed in.
+      </p>
+
+      <h3>If you connect Strava</h3>
+      <ul>
+        <li>We keep your Strava access, encrypted, so we can read your activities. We only ask to read them.</li>
+        <li>
+          We read your runs and walks for the days you can still log, and keep the date, type, distance and moving
+          time for up to 10 minutes. We never keep maps or locations.
+        </li>
+        <li>
+          Only you see your Strava activities. When you add a run to the leaderboard, others see it only as part of
+          your distance and completed days.
+        </li>
+        <li>
+          Disconnecting, deleting your account or removing access in Strava's settings deletes everything we have
+          from Strava, including the runs you added from it.
+        </li>
+      </ul>
+
+      <h3>Why</h3>
+      <p>To show your targets and progress, and to rank everyone on the leaderboard.</p>
+
+      <h3>Who can see it</h3>
+      <p>
+        Only people who have joined with the invite code can see the leaderboard. It shows your name, how many targets
+        you completed, your total distance and which days you completed. The organiser who enters the cards can also
+        see the stored data.
+      </p>
+
+      <h3>Where it is kept</h3>
+      <p>On Cloudflare, the service that runs the site's server. Strava data comes from Strava.</p>
+
+      <h3>How to delete it</h3>
+      <p>
+        Delete your account in the <a href="#you">You</a> section at any time. This removes your name, runs and
+        recovery code straight away. All remaining data is deleted when the challenge ends.
+      </p>
+      </div>
+    </section>
+  );
+}

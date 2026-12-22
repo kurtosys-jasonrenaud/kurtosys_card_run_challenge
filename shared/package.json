@@ -1,0 +1,6 @@
+{
+  "name": "@card-run/shared",
+  "private": true,
+  "type": "module",
+  "exports": { "./*": "./src/*.ts" }
+}
