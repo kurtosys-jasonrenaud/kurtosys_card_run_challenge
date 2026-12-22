@@ -437,10 +437,19 @@ select:focus-visible {
   margin: 0;
 }
 
+/* Brand red is too light for text on white, so a red marker carries the colour. */
 .message--error {
   font-weight: 600;
-  border-left: 4px solid var(--error);
-  padding-left: 0.75rem;
+}
+
+.message--error::before {
+  content: "";
+  display: inline-block;
+  width: 0.6em;
+  height: 0.6em;
+  margin-right: 0.5em;
+  border-radius: 50%;
+  background: var(--error);
 }
 
 /* Segmented choice: real radio buttons shown as pills */
