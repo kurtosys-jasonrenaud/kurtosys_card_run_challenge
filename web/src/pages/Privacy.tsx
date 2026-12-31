@@ -5,19 +5,22 @@ export function Privacy() {
       <h2 id="privacy-heading">Privacy</h2>
       <p className="lede">This site stores as little as it can, and everything is deleted after the challenge.</p>
 
+      <details className="disclosure">
+      <summary>What we store and why</summary>
+
       <h3>What we store</h3>
       <ul>
         <li>The name you choose and your default level.</li>
         <li>The runs you log: the date, and the distance or time.</li>
         <li>The level you chose for each run.</li>
-        <li>A scrambled form (a hash) of your recovery code. We cannot read the code itself.</li>
+        <li>Your Strava athlete number, so you can sign in with Strava.</li>
       </ul>
       <p>
-        We do not store your email address, your location or any password. Your browser keeps a sign-in token so you
-        stay signed in.
+        We do not store your email address, your location, your Strava name or any password. Your browser keeps a
+        sign-in token so you stay signed in.
       </p>
 
-      <h3>If you connect Strava</h3>
+      <h3>From Strava</h3>
       <ul>
         <li>We keep your Strava access, encrypted, so we can read your activities. We only ask to read them.</li>
         <li>
@@ -30,7 +33,8 @@ export function Privacy() {
         </li>
         <li>
           Disconnecting, deleting your account or removing access in Strava's settings deletes everything we have
-          from Strava, including the runs you added from it.
+          from Strava, including the runs you added from it. We keep only your athlete number, so you can sign in
+          again, until you delete your account.
         </li>
       </ul>
 
@@ -39,7 +43,7 @@ export function Privacy() {
 
       <h3>Who can see it</h3>
       <p>
-        Only people who have joined with the invite code can see the leaderboard. It shows your name, how many targets
+        Only people who have joined can see the leaderboard. It shows your name, how many targets
         you completed, your total distance and which days you completed. The organiser who enters the cards can also
         see the stored data.
       </p>
@@ -50,8 +54,9 @@ export function Privacy() {
       <h3>How to delete it</h3>
       <p>
         Delete your account in the <a href="#you">You</a> section at any time. This removes your name, runs and
-        recovery code straight away. All remaining data is deleted when the challenge ends.
+        Strava details straight away. All remaining data is deleted when the challenge ends.
       </p>
+      </details>
       </div>
     </section>
   );

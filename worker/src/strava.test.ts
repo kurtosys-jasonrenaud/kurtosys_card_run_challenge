@@ -1,10 +1,12 @@
 /**
  * Strava tests against an invented mock of the Strava API. No real Strava data is used.
- * The journey test at the end is the end-to-end flow: join, see the target, log a run,
- * publish a Strava run and appear on the leaderboard.
+ * The journey test at the end is the end-to-end flow: join with Strava, choose a name, see the
+ * target, log a run, add a Strava run and appear on the leaderboard.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import worker, { type Env } from "./index.ts";
+import { signSession } from "./auth.ts";
+import { newPerson, putPerson } from "./store.ts";
 
 const ORIGIN = "https://site.example";
 const NOW = () => Math.floor(Date.now() / 1000);
@@ -81,7 +83,6 @@ beforeEach(() => {
     KV: fakeKV(),
     AUTH_LIMIT: { limit: async () => ({ success: true }) },
     WRITE_LIMIT: { limit: async () => ({ success: true }) },
-    INVITE_CODE: "office-2027",
     SESSION_SIGNING_KEY: "x".repeat(32),
     ALLOWED_ORIGINS: ORIGIN,
     ADMIN_IDS: "",
@@ -110,10 +111,13 @@ async function call(method: string, path: string, body?: unknown, token?: string
   return { status: response.status, headers: response.headers, body: text ? JSON.parse(text) : null };
 }
 
+/** A named person with no Strava tokens, as after disconnecting. */
 async function join(name: string) {
-  const res = await call("POST", "/api/join", { inviteCode: "office-2027", name });
-  const me = await call("GET", "/api/me", undefined, res.body.token);
-  return { token: res.body.token as string, id: me.body.id as string };
+  const person = newPerson();
+  await putPerson(env.KV as unknown as KVNamespace, person);
+  const token = await signSession(env.SESSION_SIGNING_KEY, person.id, person.tokenVersion);
+  await call("PATCH", "/api/me", { name }, token);
+  return { token, id: person.id };
 }
 
 /** Runs the OAuth round trip: start, then Strava redirecting back to the callback. */
@@ -122,6 +126,23 @@ async function oauth(start: { url: string }, params: Record<string, string> = {}
   const query = new URLSearchParams({ state, code: "good-code", scope: "read,activity:read", ...params });
   const res = await call("GET", `/api/strava/callback?${query}`, undefined, undefined, null);
   return { status: res.status, location: res.headers.get("Location") ?? "", state };
+}
+
+/** Signs in with Strava and swaps the one-time code for a session. */
+async function signIn() {
+  const start = await call("POST", "/api/strava/start", undefined, undefined);
+  const result = await oauth(start.body);
+  const code = new URLSearchParams(result.location.split("#")[1]).get("code") ?? "";
+  const session = await call("POST", "/api/strava/session", { code });
+  return { result, code, token: session.body?.token as string };
+}
+
+/** Joins the way people really do: Strava first, then a name. */
+async function signUp(name: string, athleteId: number) {
+  mock.athleteId = athleteId;
+  const { token } = await signIn();
+  await call("PATCH", "/api/me", { name }, token);
+  return { token };
 }
 
 async function connect(token: string, params?: Record<string, string>) {
@@ -201,21 +222,30 @@ describe("signing in with Strava", () => {
   it("signs in a connected person with a single-use code", async () => {
     const { token, id } = await join("Ama");
     await connect(token);
-    const start = await call("POST", "/api/strava/start", undefined, undefined);
-    const result = await oauth(start.body);
-    const code = new URLSearchParams(result.location.split("#")[1]).get("code")!;
+    const { result, code, token: session } = await signIn();
     expect(result.location).toContain("#strava=signed-in&code=");
-    const session = await call("POST", "/api/strava/session", { code });
-    expect((await call("GET", "/api/me", undefined, session.body.token)).body.id).toBe(id);
+    expect((await call("GET", "/api/me", undefined, session)).body.id).toBe(id);
     expect((await call("POST", "/api/strava/session", { code })).status).toBe(403);
     expect(stored()).not.toContain(code);
   });
 
-  it("refuses people who have not connected Strava, and revokes the new access", async () => {
-    const start = await call("POST", "/api/strava/start", undefined, undefined);
-    expect((await oauth(start.body)).location).toContain("#strava=not-linked");
-    expect(mock.calls.some((c) => c.path === "/oauth/deauthorize")).toBe(true);
-    expect([...env.KV.data.keys()].some((k) => k.startsWith("strava:"))).toBe(false);
+  it("joins a new Strava athlete, who stays off the leaderboard until they choose a name", async () => {
+    const { token } = await signIn();
+    const me = await call("GET", "/api/me", undefined, token);
+    expect(me.body).toMatchObject({ name: "", stravaConnected: true });
+    expect((await call("GET", "/api/leaderboard", undefined, token)).body.rows).toEqual([]);
+    await call("PATCH", "/api/me", { name: "Ama" }, token);
+    const rows = (await call("GET", "/api/leaderboard", undefined, token)).body.rows;
+    expect(rows.map((r: { name: string }) => r.name)).toEqual(["Ama"]);
+  });
+
+  it("signs the same person in again after they disconnect Strava", async () => {
+    const { token } = await signUp("Ama", 4242);
+    const id = (await call("GET", "/api/me", undefined, token)).body.id;
+    await call("DELETE", "/api/strava", undefined, token);
+    const again = await signIn();
+    const me = await call("GET", "/api/me", undefined, again.token);
+    expect(me.body).toMatchObject({ id, name: "Ama", stravaConnected: true });
   });
 });
 
@@ -294,7 +324,8 @@ describe("disconnecting", () => {
     expect(mock.calls.find((c) => c.path === "/oauth/deauthorize")!.body).toContain("access_token=access-1");
     expect(res.body.stravaConnected).toBe(false);
     expect(res.body.entries.map((e: { source: string }) => e.source)).toEqual(["manual"]);
-    expect([...env.KV.data.keys()].filter((k) => /^(strava|athlete|strava-cache):/.test(k))).toEqual([]);
+    // Only the athlete id stays, so Ama can sign in with Strava again.
+    expect([...env.KV.data.keys()].filter((k) => /^(strava|athlete|strava-cache):/.test(k))).toEqual(["athlete:4242"]);
   });
 
   it("revokes Strava when the account is deleted", async () => {
@@ -348,14 +379,13 @@ describe("webhook", () => {
 describe("journey", () => {
   it("joins, sees the target, logs and publishes runs, and appears on the leaderboard", async () => {
     await enterCard("6H"); // Tue 12 Jan: 3 km at half deck
-    const ama = await join("Ama");
-    const ben = await join("Ben");
+    const ama = await signUp("Ama", 4242);
+    const ben = await signUp("Ben", 5151);
 
     const me = await call("GET", "/api/me", undefined, ama.token);
     expect(me.body.draws["2027-01-11"]).toBe("6H");
     expect(me.body.score.targets[0]).toMatchObject({ target: { kind: "fixed", unit: "km", amount: 3 }, status: "open" });
 
-    await connect(ama.token);
     await call("POST", "/api/strava/publish", { activityId: 101 }, ama.token); // 2.15 km
     await call("POST", "/api/entries", { date: "2027-01-12", km: 1 }, ama.token); // plus 1 km by hand
     await call("POST", "/api/entries", { date: "2027-01-12", km: 3 }, ben.token);

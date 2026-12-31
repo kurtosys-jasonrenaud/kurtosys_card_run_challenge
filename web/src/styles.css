@@ -533,17 +533,6 @@ select:focus-visible {
 
 /* Join */
 
-.recovery-code {
-  font: 700 1.375rem/1.3 ui-monospace, "SF Mono", Menlo, monospace;
-  letter-spacing: 0.06em;
-  color: var(--night);
-  background: var(--white);
-  border: 2px dashed var(--green);
-  border-radius: 1rem;
-  padding: 1rem;
-  margin: 1.5rem auto;
-  word-break: break-all;
-}
 
 /* Log a run */
 
@@ -615,7 +604,7 @@ select:focus-visible {
 }
 
 .pcard--large {
-  width: min(60vw, 14rem);
+  width: min(48vw, 14rem);
 }
 
 .pcard--small {
@@ -1100,17 +1089,124 @@ tbody th {
   cursor: pointer;
 }
 
-.strava-progress {
-  color: var(--cloud);
-  font-size: 0.9375rem;
-  margin: 0.25rem auto 0;
-}
-
-.strava-runs {
-  margin-top: 2rem;
-}
-
 .strava-link {
   font-size: 0.875rem;
   white-space: nowrap;
+}
+
+/* Strava runs to add. In the hero they sit on Night Blue. */
+
+.activities ul {
+  list-style: none;
+  padding: 0;
+  margin: 1rem 0 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.activities li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 0.75rem 0.75rem 1.25rem;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+}
+
+.activities li > div {
+  display: grid;
+  gap: 0.125rem;
+}
+
+.activities--dark {
+  max-width: 26rem;
+  margin: 0 auto;
+}
+
+.activities--dark li {
+  border-color: rgb(217 227 251 / 0.25);
+  background: rgb(217 227 251 / 0.06);
+}
+
+.activities--dark .small {
+  color: var(--cloud);
+}
+
+.hero > .wrap > .small {
+  color: var(--cloud);
+}
+
+.section-title {
+  margin-top: 0;
+}
+
+.powered {
+  margin-top: 1.5rem;
+}
+
+/* Collapsed extras: logging by hand, the full rules and the privacy details. */
+
+.disclosure {
+  margin: 1.25rem 0 0;
+  border-top: 1px solid var(--line);
+}
+
+.disclosure summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 3rem;
+  font-weight: 600;
+  color: var(--blue);
+  cursor: pointer;
+  list-style: none;
+}
+
+.disclosure summary::-webkit-details-marker {
+  display: none;
+}
+
+.disclosure summary::after {
+  content: "+";
+  font-size: 1.5rem;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.disclosure[open] summary::after {
+  content: "\2212";
+}
+
+.disclosure summary:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+  border-radius: 0.25rem;
+}
+
+.hero-action {
+  margin-top: 1.75rem;
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+}
+
+.hero-action .small {
+  color: var(--cloud);
+}
+
+.steps {
+  padding-left: 1.25rem;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.steps li::marker {
+  font-weight: 600;
+  color: var(--blue);
+}
+
+.entries li:last-child {
+  border-bottom: 0;
 }

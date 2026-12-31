@@ -17,10 +17,16 @@ export function Rules() {
       <div className="wrap">
       <h2 id="rules-heading">How it works</h2>
       <p className="lede">
-        The challenge runs from {longDate(challenge.startDate)} to {longDate(endDate)}. Each weekday morning a card is
-        drawn in the office, and it sets the next run for everyone.
+        The challenge runs from {longDate(challenge.startDate)} to {longDate(endDate)}.
       </p>
+      <ol className="steps">
+        <li>A card is drawn each weekday morning. It sets the next day's run, and Friday's card covers the weekend.</li>
+        <li>Do the run, then add it here from Strava by the end of the next day.</li>
+        <li>Every target you hit counts on the leaderboard. Missed one? Extra distance later catches it up.</li>
+      </ol>
 
+      <details className="disclosure">
+      <summary>Show all the rules</summary>
       <h3>When you run</h3>
       <table className="rules-table">
         <thead>
@@ -93,9 +99,10 @@ export function Rules() {
         same on the leaderboard.
       </p>
 
-      <h3>Logging your runs</h3>
+      <h3>Adding your runs</h3>
       <ul>
-        <li>Log a run on the day or by the end of the next day. Weekend runs stay open until the end of Monday.</li>
+        <li>Add a run on the day or by the end of the next day. Weekend runs stay open until the end of Monday.</li>
+        <li>Runs and walks come from Strava. A run that is not on Strava, such as on a treadmill, can be logged by hand.</li>
         <li>You can undo a run while it is still open.</li>
         <li>Several runs on one day add up. GPS is not perfect, so 2% short still counts.</li>
         <li>
@@ -122,6 +129,7 @@ export function Rules() {
       <p>
         Choose a level that suits you, rest when you need to, and stop if you feel unwell. Missing a day is fine.
       </p>
+      </details>
       </div>
     </section>
   );

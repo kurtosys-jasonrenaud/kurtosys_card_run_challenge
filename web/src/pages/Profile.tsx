@@ -93,11 +93,14 @@ export function Profile({ me, setMe, onSignedOut }: PageProps & { onSignedOut: (
       {me.stravaConnected ? (
         <>
           <p>
-            Connected. Today shows your progress from Strava, and you can add your Strava runs to the leaderboard.
+            Connected. Your Strava runs show on Today, ready to add.
           </p>
           {confirmDisconnect ? (
             <>
-              <p>Disconnecting removes the runs you added from Strava. Runs you logged by hand stay.</p>
+              <p>
+                Disconnecting removes the runs you added from Strava. Runs you logged by hand stay. To sign in again
+                later, use Sign in with Strava.
+              </p>
               <div className="row">
                 <button type="button" className="button" onClick={disconnect}>
                   Yes, disconnect
@@ -115,19 +118,21 @@ export function Profile({ me, setMe, onSignedOut }: PageProps & { onSignedOut: (
         </>
       ) : (
         <>
-          <p>Optional. Connect to see your progress and add your Strava runs without typing them.</p>
+          <p>Connect again to see your progress and add your Strava runs.</p>
           <ConnectButton path="/api/strava/connect" />
         </>
       )}
 
+      <details className="disclosure">
+      <summary>Account</summary>
       <h3>Signing in</h3>
-      <p>Use your recovery code to sign in on another device. Signing out here signs you out on every device.</p>
+      <p>Use Sign in with Strava on another device. Signing out here signs you out on every device.</p>
       <button type="button" className="button" onClick={() => leave("POST", "/api/signout")}>
         Sign out on all devices
       </button>
 
       <h3>Delete my account</h3>
-      <p>This removes your name, runs and recovery code straight away. It cannot be undone.</p>
+      <p>This removes your name and runs and disconnects Strava straight away. It cannot be undone.</p>
       {confirmDelete ? (
         <div className="row">
           <button type="button" className="button button--danger" onClick={() => leave("DELETE", "/api/me")}>
@@ -153,6 +158,7 @@ export function Profile({ me, setMe, onSignedOut }: PageProps & { onSignedOut: (
           </>
         )}
       </p>
+      </details>
       <p className="small">
         <a href="#privacy">Privacy: what we store and why</a>
       </p>

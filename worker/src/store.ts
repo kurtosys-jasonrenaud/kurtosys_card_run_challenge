@@ -6,7 +6,7 @@ import type { Entry } from "@card-run/shared/score";
  *   cards            the office draws, { "2027-01-04": "7H" }
  *   person:<id>      a Person
  *   name:<lower>     person id, keeps display names unique
- *   recovery:<hash>  person id, for signing in with a recovery code
+ *   athlete:<id>     person id, the Strava account people sign in with (see strava.ts)
  */
 
 export interface StoredEntry extends Entry {
@@ -22,13 +22,25 @@ export interface Person {
   defaultLevel: Level;
   levels: Record<string, Level>;
   entries: StoredEntry[];
-  recoveryHash: string;
+  /** The Strava athlete this person signs in with. Kept after disconnecting, so they can sign in again. */
+  athleteId?: number;
   tokenVersion: number;
   createdAt: string;
 }
 
 export const nameKey = (name: string) => `name:${name.toLowerCase()}`;
-export const recoveryKey = (hash: string) => `recovery:${hash}`;
+
+/** A new person joins with no name yet; the site asks for one before anything else. */
+export const newPerson = (athleteId?: number): Person => ({
+  id: crypto.randomUUID(),
+  name: "",
+  defaultLevel: "half",
+  levels: {},
+  entries: [],
+  athleteId,
+  tokenVersion: 1,
+  createdAt: new Date().toISOString(),
+});
 
 export const getDraws = async (kv: KVNamespace) => (await kv.get<Draws>("cards", "json")) ?? {};
 export const putDraws = (kv: KVNamespace, draws: Draws) => kv.put("cards", JSON.stringify(draws));
@@ -40,8 +52,8 @@ export const putPerson = (kv: KVNamespace, person: Person) =>
 export async function deletePerson(kv: KVNamespace, person: Person) {
   await Promise.all([
     kv.delete(`person:${person.id}`),
-    kv.delete(nameKey(person.name)),
-    kv.delete(recoveryKey(person.recoveryHash)),
+    person.name ? kv.delete(nameKey(person.name)) : null,
+    person.athleteId ? kv.delete(`athlete:${person.athleteId}`) : null,
   ]);
 }
 

@@ -4,6 +4,7 @@ import {
   LEVELS,
   addDays,
   canLog,
+  countsForLevel,
   drawDateFor,
   endDate,
   isDrawDay,
@@ -19,7 +20,7 @@ import type { PageProps } from "../App.tsx";
 import { type Card, type Me, api } from "../api.ts";
 import { LEVEL_LABELS, STATUS_LABELS, amountText, cardNote, longDate, shortDate, targetText } from "../format.ts";
 import { PlayingCard } from "../PlayingCard.tsx";
-import { StravaProgress, StravaRuns, useStrava } from "../Strava.tsx";
+import { StravaActivities, useStrava } from "../Strava.tsx";
 
 /** True the first time this device sees a card, so it turns over once. */
 function useReveal(drawDate: string | null, card: Card | undefined) {
@@ -112,22 +113,11 @@ function LogRun({ me, setMe }: PageProps) {
     }
   }
 
-  async function undo(id: string) {
-    setMessage(null);
-    try {
-      setMe(await api<Me>("DELETE", `/api/entries/${id}`));
-      setMessage({ text: "Run removed." });
-    } catch (e) {
-      setMessage({ text: (e as Error).message, error: true });
-    }
-  }
-
-  const open = me.entries.filter((e) => canLog(e.date, me.today)).sort((a, b) => b.date.localeCompare(a.date));
-
   return (
-    <div className="log">
-      <h3 id="log-heading">Log a run</h3>
-      <form className="log-form" onSubmit={submit} aria-labelledby="log-heading">
+    <details className="disclosure">
+      <summary>Log a run by hand</summary>
+      <p className="small">For a run that is not on Strava, such as on a treadmill.</p>
+      <form className="log-form" onSubmit={submit} aria-label="Log a run by hand">
         {dates.length > 1 && (
           <label className="log-day">
             Day
@@ -165,23 +155,52 @@ function LogRun({ me, setMe }: PageProps) {
           {message.text}
         </p>
       )}
-      {open.length > 0 && (
-        <ul className="entries">
-          {open.map((entry) => (
-            <li key={entry.id}>
-              <span>
-                {shortDate(entry.date)}: {entry.km > 0 && amountText(entry.km, "km")}
+    </details>
+  );
+}
+
+/** Runs added for the days that are still open, newest first, each with Undo. */
+function YourRuns({ me, setMe }: PageProps) {
+  const [error, setError] = useState("");
+  const open = me.entries.filter((e) => canLog(e.date, me.today)).sort((a, b) => b.date.localeCompare(a.date));
+  if (open.length === 0) return <p className="small">Nothing added for the days that are still open.</p>;
+
+  async function undo(id: string) {
+    setError("");
+    try {
+      setMe(await api<Me>("DELETE", `/api/entries/${id}`));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  return (
+    <>
+      <ul className="entries">
+        {open.map((entry) => (
+          <li key={entry.id}>
+            <span>
+              <strong>
+                {entry.km > 0 && amountText(entry.km, "km")}
                 {entry.km > 0 && entry.min > 0 && ", "}
                 {entry.min > 0 && amountText(entry.min, "min")}
+              </strong>{" "}
+              <span className="small">
+                {shortDate(entry.date)}, {entry.source === "strava" ? "from Strava" : "by hand"}
               </span>
-              <button type="button" className="button button--small" onClick={() => undo(entry.id)}>
-                Undo<span className="visually-hidden"> run on {shortDate(entry.date)}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
+            </span>
+            <button type="button" className="button" onClick={() => undo(entry.id)}>
+              Undo<span className="visually-hidden"> run on {shortDate(entry.date)}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {error && (
+        <p className="message message--error" role="alert">
+          {error}
+        </p>
       )}
-    </div>
+    </>
   );
 }
 
@@ -201,6 +220,7 @@ export function Today({ me, setMe }: PageProps) {
   const nextReveal = useReveal(nextDraw, nextCard);
   const result = me.score.targets.find((t) => t.drawDate === currentDraw);
   const strava = useStrava(me);
+  const heroDays = heroDraw && !isMonday ? runDays(heroDraw) : [];
 
   let kicker = "";
   let title = "";
@@ -226,13 +246,28 @@ export function Today({ me, setMe }: PageProps) {
               {isMonday && <p className="hero-kicker">{runLabel(heroDraw, today)}</p>}
               <Target me={me} drawDate={heroDraw} card={heroCard} />
               {!isMonday && result && result.target.kind !== "rest" && (
-                <p className={`progress progress--${result.status}`}>
-                  {result.sameDay > 0
-                    ? `${amountText(result.sameDay, result.target.unit)} logged. ${STATUS_LABELS[result.status]}.`
-                    : "Nothing logged yet."}
-                </p>
+                <>
+                  <p className={`progress progress--${result.status}`}>
+                    {result.sameDay > 0
+                      ? `${amountText(result.sameDay, result.target.unit)} added. ${STATUS_LABELS[result.status]}.`
+                      : "Nothing added yet."}
+                  </p>
+                  {me.stravaConnected ? (
+                    <StravaActivities
+                      me={me}
+                      setMe={setMe}
+                      strava={strava}
+                      only={(a) => heroDays.includes(a.date) && countsForLevel(a.type, levelOn(me, a.date))}
+                      empty={result.sameDay > 0 ? undefined : "Your run shows here once it is on Strava."}
+                      dark
+                    />
+                  ) : (
+                    <p className="small">
+                      <a href="#you">Connect Strava</a> to add your runs.
+                    </p>
+                  )}
+                </>
               )}
-              {!isMonday && <StravaProgress me={me} strava={strava} />}
               {result?.target.kind !== "rest" && <LevelPicker me={me} setMe={setMe} drawDate={heroDraw} />}
             </>
           )}
@@ -260,10 +295,13 @@ export function Today({ me, setMe }: PageProps) {
       </section>
 
       {started && today <= addDays(endDate, 1) && (
-        <section className="band" aria-label="Log a run and the next card">
+        <section className="band" aria-labelledby="runs-heading">
           <div className="wrap">
+            <h3 id="runs-heading" className="section-title">Your runs</h3>
+            <YourRuns me={me} setMe={setMe} />
+            <StravaActivities me={me} setMe={setMe} strava={strava} only={(a) => !heroDays.includes(a.date)} />
             <LogRun me={me} setMe={setMe} />
-            <StravaRuns me={me} setMe={setMe} strava={strava} />
+            {me.stravaConnected && <p className="small powered">Powered by Strava</p>}
             {!isMonday && nextDraw && (
               <div className="next">
                 <h3>{runLabel(nextDraw, today)}</h3>

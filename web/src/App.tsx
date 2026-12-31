@@ -3,7 +3,7 @@ import { type Me, api, getToken, setOnSignedOut, setToken } from "./api.ts";
 import { cardName } from "./format.ts";
 import { Admin } from "./pages/Admin.tsx";
 import { Calendar } from "./pages/Calendar.tsx";
-import { Join } from "./pages/Join.tsx";
+import { ChooseName, Join } from "./pages/Join.tsx";
 import { Leaderboard } from "./pages/Leaderboard.tsx";
 import { Privacy } from "./pages/Privacy.tsx";
 import { Profile } from "./pages/Profile.tsx";
@@ -99,7 +99,6 @@ export function App() {
       ({ token }) => {
         setToken(token);
         setSignedIn(true);
-        setNotice("Signed in with Strava.");
       },
       (e: Error) => setNotice(e.message),
     );
@@ -122,7 +121,7 @@ export function App() {
   }, [signedIn, attempt]);
 
   let body;
-  if (!signedIn) body = <Join onSignedIn={() => setSignedIn(true)} />;
+  if (!signedIn) body = <Join />;
   else if (!me) {
     body = error ? (
       <section className="band">
@@ -138,6 +137,8 @@ export function App() {
         Loading
       </p>
     );
+  } else if (!me.name) {
+    body = <ChooseName setMe={setMe} />;
   } else {
     body = (
       <>
@@ -160,7 +161,7 @@ export function App() {
           </h1>
           <ShareButton me={me} />
         </div>
-        {me && (
+        {me?.name && (
           <nav aria-label="Sections">
             <ul className="jump">
               {SECTIONS.map(([id, label]) => (
@@ -185,7 +186,7 @@ export function App() {
         )}
         {body}
         <Rules />
-        {me && <Profile me={me} setMe={setMe} onSignedOut={() => setSignedIn(false)} />}
+        {me?.name && <Profile me={me} setMe={setMe} onSignedOut={() => setSignedIn(false)} />}
         {me?.isAdmin && <Admin me={me} setMe={setMe} />}
         <Privacy />
       </main>

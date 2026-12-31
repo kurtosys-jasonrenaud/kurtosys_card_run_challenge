@@ -11,14 +11,7 @@ import {
   runDays,
 } from "@card-run/shared/rules";
 import { rank, scorePerson } from "@card-run/shared/score";
-import {
-  newRecoveryCode,
-  normaliseRecoveryCode,
-  sameSecret,
-  sha256,
-  signSession,
-  verifySession,
-} from "./auth.ts";
+import { sameSecret, signSession, verifySession } from "./auth.ts";
 import {
   type Person,
   deletePerson,
@@ -28,7 +21,6 @@ import {
   nameKey,
   putDraws,
   putPerson,
-  recoveryKey,
 } from "./store.ts";
 import { HttpError, json } from "./http.ts";
 import {
@@ -48,7 +40,6 @@ export interface Env extends StravaEnv {
   KV: KVNamespace;
   AUTH_LIMIT: RateLimit;
   WRITE_LIMIT: RateLimit;
-  INVITE_CODE: string;
   SESSION_SIGNING_KEY: string;
   ALLOWED_ORIGINS: string;
   ADMIN_IDS?: string;
@@ -134,40 +125,7 @@ async function route(request: Request, env: Env): Promise<Response> {
   const method = request.method;
   const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
 
-  // Public: joining and recovery.
-  if (method === "POST" && pathname === "/api/join") {
-    await limit(env.AUTH_LIMIT, `ip:${ip}`);
-    const body = await readBody(request);
-    if (!env.INVITE_CODE || !(await sameSecret(String(body.inviteCode ?? "").trim(), env.INVITE_CODE))) {
-      throw new HttpError(403, "That invite code is not right.");
-    }
-    const name = cleanName(body.name);
-    const recoveryCode = newRecoveryCode();
-    const person: Person = {
-      id: crypto.randomUUID(),
-      name,
-      defaultLevel: "half",
-      levels: {},
-      entries: [],
-      recoveryHash: await sha256(normaliseRecoveryCode(recoveryCode)),
-      tokenVersion: 1,
-      createdAt: new Date().toISOString(),
-    };
-    await claimName(env, name, person.id);
-    await Promise.all([putPerson(env.KV, person), env.KV.put(recoveryKey(person.recoveryHash), person.id)]);
-    return json(201, { ...(await signedIn(env, person)), recoveryCode });
-  }
-
-  if (method === "POST" && pathname === "/api/recover") {
-    await limit(env.AUTH_LIMIT, `ip:${ip}`);
-    const body = await readBody(request);
-    const code = normaliseRecoveryCode(String(body.recoveryCode ?? ""));
-    const id = code.length === 20 ? await env.KV.get(recoveryKey(await sha256(code))) : null;
-    const person = id ? await getPerson(env.KV, id) : null;
-    if (!person) throw new HttpError(403, "That recovery code is not right.");
-    return json(200, await signedIn(env, person));
-  }
-
+  // Public: joining and signing in, both through Strava.
   if (method === "POST" && pathname === "/api/strava/start") {
     await limit(env.AUTH_LIMIT, `ip:${ip}`);
     return json(200, await startAuth(env, request, "signin"));
@@ -195,7 +153,7 @@ async function route(request: Request, env: Env): Promise<Response> {
         const name = cleanName(body.name);
         if (name !== person.name) {
           await claimName(env, name, person.id);
-          if (nameKey(name) !== nameKey(person.name)) await env.KV.delete(nameKey(person.name));
+          if (person.name && nameKey(name) !== nameKey(person.name)) await env.KV.delete(nameKey(person.name));
           person.name = name;
         }
       }
@@ -287,7 +245,8 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (method === "GET" && pathname === "/api/leaderboard") {
     const [people, draws] = await Promise.all([listPeople(env.KV), getDraws(env.KV)]);
     const rows = rank(
-      people.map((p) => {
+      // People who have not chosen a name yet are not shown.
+      people.filter((p) => p.name).map((p) => {
         const score = scorePerson(p, draws, today);
         return {
           name: p.name,

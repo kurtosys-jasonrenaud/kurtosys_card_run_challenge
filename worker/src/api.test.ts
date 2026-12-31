@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import worker, { type Env } from "./index.ts";
+import { signSession } from "./auth.ts";
+import { newPerson, putPerson } from "./store.ts";
 
 const ORIGIN = "https://site.example";
 
@@ -43,7 +45,6 @@ beforeEach(() => {
     KV: fakeKV(),
     AUTH_LIMIT: fakeLimit(5),
     WRITE_LIMIT: fakeLimit(30),
-    INVITE_CODE: "office-2027",
     SESSION_SIGNING_KEY: "x".repeat(32),
     ALLOWED_ORIGINS: `${ORIGIN},http://localhost:5173`,
     ADMIN_IDS: "",
@@ -73,17 +74,20 @@ async function call(method: string, path: string, body?: unknown, token?: string
   return { status: response.status, headers: response.headers, body: text ? JSON.parse(text) : null };
 }
 
+/** A person as Strava sign-in creates them (strava.test.ts covers that part), who then picks a name. */
 async function join(name: string) {
-  const res = await call("POST", "/api/join", { inviteCode: "office-2027", name });
-  expect(res.status).toBe(201);
-  const me = await call("GET", "/api/me", undefined, res.body.token);
-  return { token: res.body.token as string, recoveryCode: res.body.recoveryCode as string, id: me.body.id as string };
+  const person = newPerson();
+  await putPerson(env.KV as unknown as KVNamespace, person);
+  const token = await signSession(env.SESSION_SIGNING_KEY, person.id, person.tokenVersion);
+  const res = await call("PATCH", "/api/me", { name }, token);
+  expect(res.status).toBe(200);
+  return { token, id: person.id };
 }
 
 describe("origin checks", () => {
   it("rejects other origins and requests with no origin", async () => {
-    expect((await call("POST", "/api/join", {}, undefined, "https://evil.example")).status).toBe(403);
-    expect((await call("POST", "/api/join", {}, undefined, "")).status).toBe(403);
+    expect((await call("POST", "/api/strava/start", {}, undefined, "https://evil.example")).status).toBe(403);
+    expect((await call("POST", "/api/strava/start", {}, undefined, "")).status).toBe(403);
   });
 
   it("answers preflight requests from the site and localhost", async () => {
@@ -98,33 +102,18 @@ describe("origin checks", () => {
   });
 });
 
-describe("joining and signing in", () => {
-  it("needs the right invite code and a sensible name", async () => {
-    expect((await call("POST", "/api/join", { inviteCode: "wrong", name: "Ama" })).status).toBe(403);
-    expect((await call("POST", "/api/join", { inviteCode: "office-2027", name: "A" })).status).toBe(400);
-    expect((await call("POST", "/api/join", { inviteCode: "office-2027", name: "Bad\u0000name" })).status).toBe(400);
-  });
-
-  it("joins, shows a recovery code once and stores only its hash", async () => {
-    const { recoveryCode, id } = await join("Ama Mensah");
-    expect(recoveryCode).toMatch(/^[A-Z2-9]{5}(-[A-Z2-9]{5}){3}$/);
-    const stored = [...env.KV.data.values()].join(" ");
-    expect(stored).not.toContain(recoveryCode);
-    expect(stored).not.toContain(recoveryCode.replace(/-/g, ""));
-    expect(JSON.parse(env.KV.data.get(`person:${id}`)!).name).toBe("Ama Mensah");
+describe("names and sessions", () => {
+  it("needs a sensible name", async () => {
+    const { token } = await join("Ama Mensah");
+    expect((await call("PATCH", "/api/me", { name: "A" }, token)).status).toBe(400);
+    expect((await call("PATCH", "/api/me", { name: "Bad\u0000name" }, token)).status).toBe(400);
+    expect((await call("GET", "/api/me", undefined, token)).body.name).toBe("Ama Mensah");
   });
 
   it("keeps names unique, ignoring case", async () => {
     await join("Ama");
-    expect((await call("POST", "/api/join", { inviteCode: "office-2027", name: "ama" })).status).toBe(409);
-  });
-
-  it("signs in on another device with the recovery code, in any format", async () => {
-    const { recoveryCode, id } = await join("Ama");
-    const res = await call("POST", "/api/recover", { recoveryCode: recoveryCode.toLowerCase().replace(/-/g, " ") });
-    expect(res.status).toBe(200);
-    expect((await call("GET", "/api/me", undefined, res.body.token)).body.id).toBe(id);
-    expect((await call("POST", "/api/recover", { recoveryCode: "AAAAA-AAAAA-AAAAA-AAAAA" })).status).toBe(403);
+    const ben = await join("Ben");
+    expect((await call("PATCH", "/api/me", { name: "ama" }, ben.token)).status).toBe(409);
   });
 
   it("rejects missing, tampered and expired tokens", async () => {
@@ -136,21 +125,21 @@ describe("joining and signing in", () => {
   });
 
   it("signs out every device", async () => {
-    const { token, recoveryCode } = await join("Ama");
-    const other = (await call("POST", "/api/recover", { recoveryCode })).body.token;
+    const { token, id } = await join("Ama");
+    const other = await signSession(env.SESSION_SIGNING_KEY, id, 1);
     expect((await call("POST", "/api/signout", undefined, token)).status).toBe(204);
     expect((await call("GET", "/api/me", undefined, token)).status).toBe(401);
     expect((await call("GET", "/api/me", undefined, other)).status).toBe(401);
   });
 
-  it("rate-limits joining and recovery", async () => {
-    for (let i = 0; i < 5; i++) await call("POST", "/api/recover", { recoveryCode: "x" });
-    expect((await call("POST", "/api/join", { inviteCode: "office-2027", name: "Ama" })).status).toBe(429);
+  it("rate-limits signing in", async () => {
+    for (let i = 0; i < 5; i++) await call("POST", "/api/strava/session", { code: "x" });
+    expect((await call("POST", "/api/strava/start")).status).toBe(429);
   });
 
   it("rejects unreadable and oversized requests", async () => {
-    expect((await call("POST", "/api/join", "{not json")).status).toBe(400);
-    expect((await call("POST", "/api/join", { name: "x".repeat(5000) })).status).toBe(413);
+    expect((await call("POST", "/api/strava/session", "{not json")).status).toBe(400);
+    expect((await call("POST", "/api/strava/session", { code: "x".repeat(5000) })).status).toBe(413);
   });
 });
 
@@ -270,6 +259,13 @@ describe("leaderboard", () => {
     const res = await call("GET", "/api/leaderboard", undefined, ama.token);
     expect(Object.keys(res.body.rows[0]).sort()).toEqual(["completed", "days", "me", "name", "rank", "totalKm"]);
     expect(JSON.stringify(res.body)).not.toContain(ama.id);
+  });
+
+  it("leaves out people who have not chosen a name yet", async () => {
+    const ama = await join("Ama");
+    await putPerson(env.KV as unknown as KVNamespace, newPerson());
+    const res = await call("GET", "/api/leaderboard", undefined, ama.token);
+    expect(res.body.rows.map((r: { name: string }) => r.name)).toEqual(["Ama"]);
   });
 
   it("is only visible when signed in", async () => {

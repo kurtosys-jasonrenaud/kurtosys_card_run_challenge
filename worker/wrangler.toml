@@ -9,7 +9,7 @@ ALLOWED_ORIGINS = "https://kurtosys-jasonrenaud.github.io"
 # Where Strava sends people back to after connecting.
 SITE_URL = "https://kurtosys-jasonrenaud.github.io/kurtosys_card_run_challenge/"
 
-# Secrets (npx wrangler secret put <NAME>): INVITE_CODE, SESSION_SIGNING_KEY, ADMIN_IDS,
+# Secrets (npx wrangler secret put <NAME>): SESSION_SIGNING_KEY, ADMIN_IDS,
 # STRAVA_CLIENT_ID, STRAVA_CLIENT_SECRET, TOKEN_ENC_KEY, STRAVA_WEBHOOK_VERIFY_TOKEN.
 # ADMIN_IDS is a secret so deploys never reset it: comma-separated person IDs from the You section.
 

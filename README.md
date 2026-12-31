@@ -1,6 +1,6 @@
 # Card Run
 
-A four-week office running challenge. Each weekday morning a playing card is drawn in the office and entered on the site, and the card sets the next run for everyone. People log runs by hand or add them from Strava, and a leaderboard (visible only to people who have joined) ranks everyone by targets completed.
+A four-week office running challenge. Each weekday morning a playing card is drawn in the office and entered on the site, and the card sets the next run for everyone. People join by signing in with Strava, add each day's run from Strava (or type it in), and a leaderboard (visible only to people who have joined) ranks everyone by targets completed.
 
 - Site: https://kurtosys-jasonrenaud.github.io/kurtosys_card_run_challenge/
 - API: https://card-run-api.kurtosys-roll-run.workers.dev
@@ -13,7 +13,7 @@ A four-week office running challenge. Each weekday morning a playing card is dra
 | `worker/` | A Cloudflare Worker: the API, sessions, Strava sign-in, and storage in Cloudflare KV. |
 | `web/` | The site: Vite, React and TypeScript, published to GitHub Pages. |
 
-Nothing is stored anywhere except the KV namespace `card-run`. Recovery codes are stored only as hashes, Strava tokens are encrypted, and Strava activity lists are cached for 10 minutes at most.
+Nothing is stored anywhere except the KV namespace `card-run`. There are no passwords or invite codes, Strava tokens are encrypted, and Strava activity lists are cached for 10 minutes at most.
 
 ## Run it locally
 
@@ -21,8 +21,8 @@ Needs Node 24 (`nvm use`).
 
 ```sh
 npm install
-cp worker/.env.example worker/.env   # fill in INVITE_CODE, SESSION_SIGNING_KEY (32+ characters)
-                                     # and ALLOWED_ORIGINS=http://localhost:5173
+cp worker/.env.example worker/.env   # fill in SESSION_SIGNING_KEY (32+ characters), ALLOWED_ORIGINS=http://localhost:5173
+                                     # and SITE_URL; Strava sign-in needs the Strava values too
 npx wrangler dev --cwd worker        # API on http://localhost:8787
 npm run dev -w @card-run/web         # site on http://localhost:5173
 ```
@@ -49,22 +49,17 @@ Worker secrets (run in `worker/`, each command asks for the value):
 
 | Secret | What it is |
 | --- | --- |
-| `INVITE_CODE` | The code people need to join. Share it in the office, not in the repo. |
 | `SESSION_SIGNING_KEY` | Random, 32+ characters. Already set. Changing it signs everyone out. |
 | `TOKEN_ENC_KEY` | 32 random bytes, base64. Already set. Changing it disconnects everyone from Strava. |
 | `ADMIN_IDS` | Comma-separated person IDs allowed to enter cards (see below). |
 | `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` | From the Strava API application. |
 | `STRAVA_WEBHOOK_VERIFY_TOKEN` | Random. Set with the webhook command below. |
 
-```sh
-npx wrangler secret put INVITE_CODE
-```
-
 To generate a random value without seeing it: `openssl rand -base64 48 | tr -d '\n' | npx wrangler secret put NAME`.
 
 ### Make yourself an organiser
 
-Join on the site, open the **You** section and copy your ID, then:
+Sign in with Strava on the site, choose your name, open the **You** section and copy your ID, then:
 
 ```sh
 npx wrangler secret put ADMIN_IDS    # paste the ID; separate several with commas
@@ -76,8 +71,9 @@ Reload the site and the **Enter the office card** section appears.
 
 1. In the Strava API application settings, set **Authorization Callback Domain** to `card-run-api.kurtosys-roll-run.workers.dev`.
 2. Set `STRAVA_CLIENT_ID` and `STRAVA_CLIENT_SECRET` as Worker secrets.
-3. Download Strava's official "Connect with Strava" button (orange, SVG) from Strava's brand guidelines and save it as `web/public/strava/connect-with-strava.svg`. Until it exists, the site shows a plain orange text button instead.
-4. Create the webhook subscription, so deauthorising on Strava and deleting an activity are handled. Strava does not sign webhook events, so the callback URL carries the verify token as a key:
+3. Check the application's athlete capacity on the same Strava settings page. Everyone joins through Strava, so it must cover everyone taking part; when it is full, new people see "Strava has reached the number of people this app can connect".
+4. Download Strava's official "Connect with Strava" button (orange, SVG) from Strava's brand guidelines and save it as `web/public/strava/connect-with-strava.svg`. Until it exists, the site shows a plain orange text button instead.
+5. Create the webhook subscription, so deauthorising on Strava and deleting an activity are handled. Strava does not sign webhook events, so the callback URL carries the verify token as a key:
 
 ```sh
 cd worker

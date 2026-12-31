@@ -16,16 +16,6 @@ export const randomCode = () => toBase64Url(crypto.getRandomValues(new Uint8Arra
 /** Compares secrets by their hashes, so the comparison time says nothing about the secret. */
 export const sameSecret = async (a: string, b: string) => (await sha256(a)) === (await sha256(b));
 
-// Recovery codes: 20 characters from an unambiguous alphabet (100 bits), shown once.
-const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-
-export function newRecoveryCode(): string {
-  const chars = [...crypto.getRandomValues(new Uint8Array(20))].map((b) => ALPHABET[b % 32]);
-  return [0, 5, 10, 15].map((i) => chars.slice(i, i + 5).join("")).join("-");
-}
-
-export const normaliseRecoveryCode = (code: string) => code.toUpperCase().replace(/[^A-Z0-9]/g, "");
-
 // Sessions are signed, not stored. `v` must match the person's tokenVersion, so signing out
 // (which bumps it) ends every session for that person.
 

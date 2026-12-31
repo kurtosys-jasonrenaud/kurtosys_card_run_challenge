@@ -1,11 +1,11 @@
 /**
- * Strava: optional sign-in, private progress and publishing chosen runs to the leaderboard.
+ * Strava: the only way to join and sign in, private progress, and adding chosen runs to the leaderboard.
  * Tokens are encrypted at rest. Only the fields below are kept, for at most 10 minutes,
  * and never maps or GPS. Nothing from Strava is logged.
  *
  * KV keys (all separate from person records):
  *   strava:<personId>        StravaLink (encrypted tokens)
- *   athlete:<athleteId>      person id
+ *   athlete:<athleteId>      person id, kept after disconnecting so the person can sign in again
  *   strava-cache:<personId>  Activity[] for the open days, expires after 10 minutes
  *   oauth:<state>            pending sign-in, expires after 10 minutes, single use
  *   login:<hash>             one-time code after Strava sign-in, expires after 2 minutes
@@ -14,7 +14,7 @@ import { addDays, canLog, countsForLevel, startOfDay } from "@card-run/shared/ru
 import { levelOn } from "@card-run/shared/score";
 import { fromBase64Url, randomCode, sha256, toBase64Url } from "./auth.ts";
 import { HttpError } from "./http.ts";
-import { type Person, getPerson, putPerson } from "./store.ts";
+import { type Person, getPerson, newPerson, putPerson } from "./store.ts";
 
 export interface StravaEnv {
   KV: KVNamespace;
@@ -95,12 +95,7 @@ async function saveTokens(env: StravaEnv, personId: string, athleteId: number, t
 
 /** Deletes tokens, cached activities and runs published from Strava. */
 export async function forget(env: StravaEnv, personId: string) {
-  const link = await getLink(env, personId);
-  await Promise.all([
-    env.KV.delete(`strava:${personId}`),
-    env.KV.delete(`strava-cache:${personId}`),
-    link ? env.KV.delete(`athlete:${link.athleteId}`) : null,
-  ]);
+  await Promise.all([env.KV.delete(`strava:${personId}`), env.KV.delete(`strava-cache:${personId}`)]);
   const person = await getPerson(env.KV, personId);
   if (person && person.entries.some((e) => e.source === "strava")) {
     person.entries = person.entries.filter((e) => e.source !== "strava");
@@ -238,25 +233,35 @@ export async function callback(env: StravaEnv, request: Request): Promise<Respon
   }
   const athleteId = tokens.athlete?.id;
   if (!athleteId) return back("failed");
-  const owner = await env.KV.get(`athlete:${athleteId}`);
+  const ownerId = await env.KV.get(`athlete:${athleteId}`);
+  const owner = ownerId ? await getPerson(env.KV, ownerId) : null;
 
   if (pending.mode === "connect" && pending.personId) {
-    if (owner && owner !== pending.personId) return back("taken");
-    await saveTokens(env, pending.personId, athleteId, tokens);
-    await env.KV.put(`athlete:${athleteId}`, pending.personId);
-    await env.KV.delete(`strava-cache:${pending.personId}`);
+    if (owner && owner.id !== pending.personId) return back("taken");
+    const person = owner ?? (await getPerson(env.KV, pending.personId));
+    if (!person) return back("expired");
+    await link(env, person, athleteId, tokens);
     return back("connected");
   }
 
-  // Sign in: only for people who connected Strava from their profile first.
-  if (!owner || !(await getPerson(env.KV, owner))) {
-    await revoke(env, tokens.access_token);
-    return back("not-linked");
-  }
-  await saveTokens(env, owner, athleteId, tokens);
+  // Sign in. A Strava account seen for the first time joins as a new person.
+  const person = owner ?? newPerson(athleteId);
+  await link(env, person, athleteId, tokens);
   const code = randomCode();
-  await env.KV.put(`login:${await sha256(code)}`, owner, { expirationTtl: 120 });
+  await env.KV.put(`login:${await sha256(code)}`, person.id, { expirationTtl: 120 });
   return back("signed-in", code);
+}
+
+/** Ties a Strava account to a person and saves its tokens. */
+async function link(env: StravaEnv, person: Person, athleteId: number, tokens: TokenResponse) {
+  if (person.athleteId !== athleteId) {
+    if (person.athleteId) await env.KV.delete(`athlete:${person.athleteId}`);
+    person.athleteId = athleteId;
+  }
+  await putPerson(env.KV, person);
+  await env.KV.put(`athlete:${athleteId}`, person.id);
+  await saveTokens(env, person.id, athleteId, tokens);
+  await env.KV.delete(`strava-cache:${person.id}`);
 }
 
 /** Swaps the one-time code from a Strava sign-in for the person's id. Single use. */
