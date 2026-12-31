@@ -185,7 +185,36 @@ main:focus {
   text-decoration: none;
 }
 
+/* Who is signed in. Long names are cut short so the bar never wraps. */
+.who {
+  min-width: 0;
+  max-width: 9rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--cloud);
+  text-decoration: none;
+  padding: 0.75rem 0;
+}
+
+.who:hover {
+  color: var(--white);
+  text-decoration: underline;
+}
+
+.who:focus-visible {
+  outline-color: var(--green);
+}
+
+.site-name {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 .share {
+  flex-shrink: 0;
   font: 600 0.875rem var(--font);
   color: var(--night);
   background: var(--green);

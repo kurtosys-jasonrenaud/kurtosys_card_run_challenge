@@ -159,6 +159,11 @@ export function App() {
           <h1 className="site-name">
             <a href="#">{theme.siteName}</a>
           </h1>
+          {me?.name && (
+            <a className="who" href="#you" aria-label={`Signed in as ${me.name}. Go to You`}>
+              {me.name}
+            </a>
+          )}
           <ShareButton me={me} />
         </div>
         {me?.name && (
