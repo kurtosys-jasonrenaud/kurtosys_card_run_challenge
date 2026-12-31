@@ -268,7 +268,39 @@ describe("leaderboard", () => {
     expect(res.body.rows.map((r: { name: string }) => r.name)).toEqual(["Ama"]);
   });
 
-  it("is only visible when signed in", async () => {
-    expect((await call("GET", "/api/leaderboard")).status).toBe(401);
+  it("is public, but marks no one as me and never shows ids", async () => {
+    const ama = await join("Ama");
+    const res = await call("GET", "/api/leaderboard");
+    expect(res.status).toBe(200);
+    expect(res.body.rows).toEqual([expect.objectContaining({ name: "Ama", me: false })]);
+    expect(JSON.stringify(res.body)).not.toContain(ama.id);
+  });
+
+  it("still asks a signed-out session to sign in again", async () => {
+    expect((await call("GET", "/api/leaderboard", undefined, "not-a-token")).status).toBe(401);
+  });
+
+  it("caches the standings but shows a change straight away", async () => {
+    const admin = await join("Organiser");
+    env.ADMIN_IDS = admin.id;
+    await call("PUT", "/api/draws/2027-01-11", { card: "4S" }, admin.token);
+    const ama = await join("Ama");
+    vi.setSystemTime(new Date("2027-01-12T15:00:00Z"));
+    const before = await call("GET", "/api/leaderboard");
+    expect(env.KV.data.has("board")).toBe(true);
+    await call("POST", "/api/entries", { date: "2027-01-12", km: 2 }, ama.token);
+    const after = await call("GET", "/api/leaderboard");
+    const ama1 = (res: typeof before) => res.body.rows.find((r: { name: string }) => r.name === "Ama");
+    expect([ama1(before).completed, ama1(after).completed]).toEqual([0, 1]);
+  });
+
+  it("works out the standings again when the day changes", async () => {
+    const admin = await join("Organiser");
+    env.ADMIN_IDS = admin.id;
+    await call("PUT", "/api/draws/2027-01-11", { card: "4S" }, admin.token);
+    vi.setSystemTime(new Date("2027-01-12T15:00:00Z"));
+    expect((await call("GET", "/api/leaderboard")).body.rows[0].days["2027-01-11"]).toBe("open");
+    vi.setSystemTime(new Date("2027-01-14T08:00:00Z"));
+    expect((await call("GET", "/api/leaderboard")).body.rows[0].days["2027-01-11"]).toBe("miss");
   });
 });

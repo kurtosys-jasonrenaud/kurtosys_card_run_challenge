@@ -1239,3 +1239,29 @@ tbody th {
 .entries li:last-child {
   border-bottom: 0;
 }
+
+.level-targets {
+  list-style: none;
+  padding: 0;
+  margin: 0 auto;
+  max-width: 24rem;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+}
+
+.level-targets li {
+  display: grid;
+  gap: 0.125rem;
+}
+
+.level-targets strong {
+  font-size: 1.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.level-targets span {
+  font-size: 0.875rem;
+  color: var(--cloud);
+}

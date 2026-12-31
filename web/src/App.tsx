@@ -121,7 +121,14 @@ export function App() {
   }, [signedIn, attempt]);
 
   let body;
-  if (!signedIn) body = <Join />;
+  if (!signedIn) {
+    body = (
+      <>
+        <Join />
+        <Leaderboard changes={0} />
+      </>
+    );
+  }
   else if (!me) {
     body = error ? (
       <section className="band">

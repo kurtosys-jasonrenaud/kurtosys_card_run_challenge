@@ -1,12 +1,25 @@
 import { challenge } from "@card-run/shared/config";
-import { type FormEvent, useState } from "react";
+import { LEVELS, drawDateFor, isWeekendDraw, targetFor } from "@card-run/shared/rules";
+import { type FormEvent, useEffect, useState } from "react";
 import type { PageProps } from "../App.tsx";
-import { type Me, api } from "../api.ts";
-import { longDate } from "../format.ts";
+import { type Leaderboard, type Me, api } from "../api.ts";
+import { LEVEL_LABELS, cardName, longDate, targetText } from "../format.ts";
 import { PlayingCard } from "../PlayingCard.tsx";
 import { ConnectButton } from "../Strava.tsx";
 
+/** Today's run for anyone who has not signed in: the card and its target at each level. */
+function useTodaysCard() {
+  const [board, setBoard] = useState<Leaderboard | null>(null);
+  useEffect(() => {
+    api<Leaderboard>("GET", "/api/leaderboard").then(setBoard, () => {});
+  }, []);
+  const drawDate = board ? drawDateFor(board.today) : null;
+  const card = drawDate ? board?.draws[drawDate] : undefined;
+  return drawDate && card ? { drawDate, card } : null;
+}
+
 export function Join() {
+  const today = useTodaysCard();
   return (
     <>
       <section id="top" className="band band--night hero" aria-labelledby="join-heading">
@@ -15,15 +28,32 @@ export function Join() {
           <h2 id="join-heading" className="hero-title">
             One card a day sets everyone's run
           </h2>
-          <div className="hero-cards" aria-hidden="true">
-            <PlayingCard card="QH" size="small" />
-            <PlayingCard card="7S" />
-            <PlayingCard card="AD" size="small" />
-          </div>
-          <p className="target-note">
-            Four weeks from {longDate(challenge.startDate)}. Add each run from Strava, catch up when life gets in the
-            way, and climb the leaderboard.
-          </p>
+          {today ? (
+            <>
+              <p className="hero-kicker">{isWeekendDraw(today.drawDate) ? "This weekend's run" : "Today's run"}</p>
+              <PlayingCard card={today.card} />
+              <ul className="level-targets" aria-label={`Targets for the ${cardName(today.card).toLowerCase()}`}>
+                {LEVELS.map((level) => (
+                  <li key={level}>
+                    <strong>{targetText(targetFor(today.card, level, isWeekendDraw(today.drawDate)))}</strong>
+                    <span>{LEVEL_LABELS[level]}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <>
+              <div className="hero-cards" aria-hidden="true">
+                <PlayingCard card="QH" size="small" />
+                <PlayingCard card="7S" />
+                <PlayingCard card="AD" size="small" />
+              </div>
+              <p className="target-note">
+                Four weeks from {longDate(challenge.startDate)}. Add each run from Strava, catch up when life gets in
+                the way, and climb the leaderboard.
+              </p>
+            </>
+          )}
           <div className="hero-action">
             <ConnectButton path="/api/strava/start" label="Sign in with Strava" />
             <p className="small">Join, or sign in again on another phone. We only read your activities.</p>
@@ -56,7 +86,10 @@ export function ChooseName({ setMe }: Pick<PageProps, "setMe">) {
     <section id="top" className="band" aria-labelledby="name-heading">
       <div className="wrap">
         <h2 id="name-heading">Choose your name</h2>
-        <p>This is how others see you on the leaderboard. You can change it later.</p>
+        <p>
+          This is how you appear on the leaderboard, which anyone with the site link can see. A nickname is fine, and
+          you can change it later.
+        </p>
         {error && (
           <p className="message message--error" role="alert">
             {error}

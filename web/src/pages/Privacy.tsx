@@ -43,8 +43,8 @@ export function Privacy() {
 
       <h3>Who can see it</h3>
       <p>
-        Only people who have joined can see the leaderboard. It shows your name, how many targets
-        you completed, your total distance and which days you completed. The organiser who enters the cards can also
+        Anyone with the site link can see the leaderboard, without signing in. It shows the name you chose, how many
+        targets you completed, your total distance and which days you completed. Choose a nickname if you prefer. The organiser who enters the cards can also
         see the stored data.
       </p>
 

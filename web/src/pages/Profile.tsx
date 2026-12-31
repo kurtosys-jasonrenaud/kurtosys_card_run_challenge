@@ -66,8 +66,18 @@ export function Profile({ me, setMe, onSignedOut }: PageProps & { onSignedOut: (
       >
         <label>
           Display name
-          <input value={name} onChange={(e) => setName(e.target.value)} required minLength={2} maxLength={40} />
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            required
+            minLength={2}
+            maxLength={40}
+            aria-describedby="name-public"
+          />
         </label>
+        <p id="name-public" className="small">
+          Shown on the public leaderboard.
+        </p>
         <button className="button" disabled={name.trim() === me.name}>
           Save name
         </button>

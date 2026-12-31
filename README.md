@@ -1,6 +1,6 @@
 # Card Run
 
-A four-week office running challenge. Each weekday morning a playing card is drawn in the office and entered on the site, and the card sets the next run for everyone. People join by signing in with Strava, add each day's run from Strava (or type it in), and a leaderboard (visible only to people who have joined) ranks everyone by targets completed.
+A four-week office running challenge. Each weekday morning a playing card is drawn in the office and entered on the site, and the card sets the next run for everyone. People join by signing in with Strava, add each day's run from Strava (or type it in), and a public leaderboard (anyone with the link can see it, no sign-in needed) ranks everyone by targets completed.
 
 - Site: https://kurtosys-jasonrenaud.github.io/kurtosys_card_run_challenge/
 - API: https://card-run-api.kurtosys-roll-run.workers.dev

@@ -1,4 +1,5 @@
 import {
+  type Draws,
   DRAW_MESSAGES,
   canLog,
   checkDraw,
@@ -13,6 +14,7 @@ import {
 import { rank, scorePerson } from "@card-run/shared/score";
 import { sameSecret, signSession, verifySession } from "./auth.ts";
 import {
+  BOARD_KEY,
   type Person,
   deletePerson,
   getDraws,
@@ -120,12 +122,57 @@ async function myState(env: Env, person: Person) {
   };
 }
 
+interface BoardRow {
+  id: string;
+  name: string;
+  completed: number;
+  totalKm: number;
+  days: Record<string, string>;
+  rank: number;
+}
+
+/**
+ * The standings, public to anyone with the link (the organiser chose this on 2026-12-31).
+ * Cached in KV until anything changes or the day rolls over.
+ * ponytail: KV deletes take up to a minute to reach other locations, so a viewer elsewhere can
+ * briefly see the previous standings. Fine for an office challenge.
+ */
+async function leaderboard(env: Env, viewerId?: string) {
+  const today = localDate(new Date());
+  let board = await env.KV.get<{ today: string; draws: Draws; rows: BoardRow[] }>(BOARD_KEY, "json");
+  if (!board || board.today !== today) {
+    const [people, draws] = await Promise.all([listPeople(env.KV), getDraws(env.KV)]);
+    const rows = rank(
+      // People who have not chosen a name yet are not shown.
+      people.filter((p) => p.name).map((p) => {
+        const score = scorePerson(p, draws, today);
+        return {
+          id: p.id,
+          name: p.name,
+          completed: score.completed,
+          totalKm: score.totalKm,
+          days: Object.fromEntries(score.targets.map((t) => [t.drawDate, t.status])),
+        };
+      }),
+    );
+    board = { today, draws, rows };
+    await env.KV.put(BOARD_KEY, JSON.stringify(board), { expirationTtl: 3600 });
+  }
+  // Ids never leave the server; signed-in viewers get their own row marked.
+  return { ...board, rows: board.rows.map(({ id, ...row }) => ({ ...row, me: id === viewerId })) };
+}
+
 async function route(request: Request, env: Env): Promise<Response> {
   const { pathname } = new URL(request.url);
   const method = request.method;
   const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
 
-  // Public: joining and signing in, both through Strava.
+  // Public: the leaderboard, and joining and signing in through Strava.
+  if (method === "GET" && pathname === "/api/leaderboard") {
+    const viewer = request.headers.has("Authorization") ? await authenticate(request, env) : null;
+    return json(200, await leaderboard(env, viewer?.id));
+  }
+
   if (method === "POST" && pathname === "/api/strava/start") {
     await limit(env.AUTH_LIMIT, `ip:${ip}`);
     return json(200, await startAuth(env, request, "signin"));
@@ -240,24 +287,6 @@ async function route(request: Request, env: Env): Promise<Response> {
     if (typeof body.activityId !== "number") throw new HttpError(400, "Please choose a run.");
     await publish(env, person, body.activityId, today);
     return json(201, await myState(env, person));
-  }
-
-  if (method === "GET" && pathname === "/api/leaderboard") {
-    const [people, draws] = await Promise.all([listPeople(env.KV), getDraws(env.KV)]);
-    const rows = rank(
-      // People who have not chosen a name yet are not shown.
-      people.filter((p) => p.name).map((p) => {
-        const score = scorePerson(p, draws, today);
-        return {
-          name: p.name,
-          me: p.id === person.id,
-          completed: score.completed,
-          totalKm: score.totalKm,
-          days: Object.fromEntries(score.targets.map((t) => [t.drawDate, t.status])),
-        };
-      }),
-    );
-    return json(200, { today, draws, rows });
   }
 
   const drawMatch = pathname.match(/^\/api\/draws\/(\d{4}-\d{2}-\d{2})$/);

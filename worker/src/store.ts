@@ -7,6 +7,7 @@ import type { Entry } from "@card-run/shared/score";
  *   person:<id>      a Person
  *   name:<lower>     person id, keeps display names unique
  *   athlete:<id>     person id, the Strava account people sign in with (see strava.ts)
+ *   board            the computed leaderboard, deleted on every change below (see index.ts)
  */
 
 export interface StoredEntry extends Entry {
@@ -43,22 +44,29 @@ export const newPerson = (athleteId?: number): Person => ({
 });
 
 export const getDraws = async (kv: KVNamespace) => (await kv.get<Draws>("cards", "json")) ?? {};
-export const putDraws = (kv: KVNamespace, draws: Draws) => kv.put("cards", JSON.stringify(draws));
+export const BOARD_KEY = "board";
+export const putDraws = async (kv: KVNamespace, draws: Draws) => {
+  await kv.put("cards", JSON.stringify(draws));
+  await kv.delete(BOARD_KEY);
+};
 
 export const getPerson = (kv: KVNamespace, id: string) => kv.get<Person>(`person:${id}`, "json");
-export const putPerson = (kv: KVNamespace, person: Person) =>
-  kv.put(`person:${person.id}`, JSON.stringify(person));
+export const putPerson = async (kv: KVNamespace, person: Person) => {
+  await kv.put(`person:${person.id}`, JSON.stringify(person));
+  await kv.delete(BOARD_KEY);
+};
 
 export async function deletePerson(kv: KVNamespace, person: Person) {
   await Promise.all([
     kv.delete(`person:${person.id}`),
     person.name ? kv.delete(nameKey(person.name)) : null,
     person.athleteId ? kv.delete(`athlete:${person.athleteId}`) : null,
+    kv.delete(BOARD_KEY),
   ]);
 }
 
-// ponytail: reads every person for each leaderboard view (one KV read each). Fine for an office;
-// add a short cache if it nears the free plan's 100,000 reads a day.
+// One KV read per person. The leaderboard caches its result under BOARD_KEY, so this runs once
+// per change rather than once per view.
 export async function listPeople(kv: KVNamespace): Promise<Person[]> {
   const ids: string[] = [];
   let cursor: string | undefined;
