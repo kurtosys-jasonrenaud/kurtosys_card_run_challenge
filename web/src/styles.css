@@ -446,7 +446,7 @@ select {
   min-height: 2.75rem;
   width: 100%;
   padding: 0.5rem 1.25rem;
-  border: 2px solid var(--line);
+  border: 2px solid var(--field);
   border-radius: var(--pill);
   background: var(--white);
   color: var(--night);
@@ -522,7 +522,7 @@ select:focus-visible {
   place-items: center;
   min-height: 2.75rem;
   padding: 0.25rem 0.5rem;
-  border: 2px solid var(--line);
+  border: 2px solid var(--field);
   border-radius: var(--pill);
   font-size: 0.875rem;
   white-space: nowrap;

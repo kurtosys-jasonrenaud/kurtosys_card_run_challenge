@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { type Me, api, getToken, setOnSignedOut, setToken } from "./api.ts";
+import { type Leaderboard as Board, type Me, api, getToken, setOnSignedOut, setToken } from "./api.ts";
 import { cardName } from "./format.ts";
 import { Admin } from "./pages/Admin.tsx";
 import { Calendar } from "./pages/Calendar.tsx";
@@ -104,6 +104,25 @@ export function App() {
     );
   }, [stravaReturn]);
 
+  // One leaderboard request serves both the signed-out card and the standings. It reloads after any
+  // change, and on signing in or out so my own row is marked.
+  const [board, setBoard] = useState<Board | null>(null);
+  const [boardError, setBoardError] = useState("");
+  useEffect(() => {
+    let live = true;
+    api<Board>("GET", "/api/leaderboard").then(
+      (data) => {
+        if (!live) return;
+        setBoard(data);
+        setBoardError("");
+      },
+      (e: Error) => live && setBoardError(e.message),
+    );
+    return () => {
+      live = false;
+    };
+  }, [changes, signedIn]);
+
   useEffect(() => {
     if (!signedIn) return;
     let live = true;
@@ -124,8 +143,8 @@ export function App() {
   if (!signedIn) {
     body = (
       <>
-        <Join />
-        <Leaderboard changes={0} />
+        <Join board={board} />
+        <Leaderboard board={board} error={boardError} />
       </>
     );
   }
@@ -150,7 +169,7 @@ export function App() {
     body = (
       <>
         <Today me={me} setMe={setMe} />
-        <Leaderboard changes={changes} />
+        <Leaderboard board={board} error={boardError} />
         <Calendar me={me} setMe={setMe} />
       </>
     );

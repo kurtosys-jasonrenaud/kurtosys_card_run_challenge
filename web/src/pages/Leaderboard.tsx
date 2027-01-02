@@ -1,18 +1,10 @@
 import type { Status } from "@card-run/shared/score";
-import { useEffect, useState } from "react";
-import { type Leaderboard as Board, api } from "../api.ts";
+import type { Leaderboard as Board } from "../api.ts";
 import { STATUS_LABELS, amountText, cardShort, shortDate } from "../format.ts";
 
 const MARKS: Record<Status, string> = { met: "Done", "caught-up": "Late", open: "", short: "Short", miss: "", rest: "Rest" };
 
-export function Leaderboard({ changes }: { changes: number }) {
-  const [board, setBoard] = useState<Board | null>(null);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    api<Board>("GET", "/api/leaderboard").then(setBoard, (e: Error) => setError(e.message));
-  }, [changes]);
-
+export function Leaderboard({ board, error }: { board: Board | null; error: string }) {
   const drawDates = board ? Object.keys(board.draws).sort().filter((d) => d < board.today || d === board.today) : [];
 
   return (

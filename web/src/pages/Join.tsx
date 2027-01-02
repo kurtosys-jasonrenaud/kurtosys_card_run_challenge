@@ -1,6 +1,6 @@
 import { challenge } from "@card-run/shared/config";
 import { LEVELS, drawDateFor, isWeekendDraw, targetFor } from "@card-run/shared/rules";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useState } from "react";
 import type { PageProps } from "../App.tsx";
 import { type Leaderboard, type Me, api } from "../api.ts";
 import { LEVEL_LABELS, cardName, longDate, targetText } from "../format.ts";
@@ -8,18 +8,14 @@ import { PlayingCard } from "../PlayingCard.tsx";
 import { ConnectButton } from "../Strava.tsx";
 
 /** Today's run for anyone who has not signed in: the card and its target at each level. */
-function useTodaysCard() {
-  const [board, setBoard] = useState<Leaderboard | null>(null);
-  useEffect(() => {
-    api<Leaderboard>("GET", "/api/leaderboard").then(setBoard, () => {});
-  }, []);
+function todaysCard(board: Leaderboard | null) {
   const drawDate = board ? drawDateFor(board.today) : null;
   const card = drawDate ? board?.draws[drawDate] : undefined;
   return drawDate && card ? { drawDate, card } : null;
 }
 
-export function Join() {
-  const today = useTodaysCard();
+export function Join({ board }: { board: Leaderboard | null }) {
+  const today = todaysCard(board);
   return (
     <>
       <section id="top" className="band band--night hero" aria-labelledby="join-heading">
