@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Draws } from "./rules.ts";
-import { type Entry, type Person, rank, scorePerson } from "./score.ts";
+import { type Entry, type Person, rank, scorePerson, streak } from "./score.ts";
 
 // Week 2 of the challenge: Mon 11 Jan to Sun 17 Jan 2027.
 const draws: Draws = {
@@ -122,5 +122,13 @@ describe("rank", () => {
       ["Cara", 3],
       ["Dee", 4],
     ]);
+  });
+});
+
+describe("streak", () => {
+  it("counts back from the latest target, skipping open and rest, stopping at a miss", () => {
+    expect(streak({})).toBe(0);
+    expect(streak({ a: "met", b: "miss", c: "met", d: "rest", e: "caught-up", f: "open" })).toBe(2);
+    expect(streak({ a: "met", b: "met", c: "short" })).toBe(0);
   });
 });

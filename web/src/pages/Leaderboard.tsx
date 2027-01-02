@@ -1,10 +1,14 @@
-import type { Status } from "@card-run/shared/score";
+import { type Status, streak } from "@card-run/shared/score";
 import type { Leaderboard as Board } from "../api.ts";
 import { STATUS_LABELS, amountText, cardShort, shortDate } from "../format.ts";
 
 const MARKS: Record<Status, string> = { met: "Done", "caught-up": "Late", open: "", short: "Short", miss: "", rest: "Rest" };
 
+const MARATHON_KM = 42.195;
+
 export function Leaderboard({ board, error }: { board: Board | null; error: string }) {
+  const total = board ? board.rows.reduce((sum, row) => sum + row.totalKm, 0) : 0;
+  const marathons = Math.floor(total / MARATHON_KM);
   const drawDates = board ? Object.keys(board.draws).sort().filter((d) => d < board.today || d === board.today) : [];
 
   return (
@@ -12,6 +16,12 @@ export function Leaderboard({ board, error }: { board: Board | null; error: stri
       <div className="wrap">
       <h2 id="leaderboard-heading">Leaderboard</h2>
       <p className="lede">Ranked by targets completed. A weekend counts as one target. Jokers and rest days do not count.</p>
+      {total > 0 && (
+        <p className="office-total">
+          Together we have covered <strong>{amountText(Math.round(total), "km")}</strong>.
+          {marathons > 0 && ` That's more than ${marathons === 1 ? "a marathon" : `${marathons} marathons`}.`}
+        </p>
+      )}
       {error && (
         <p className="message message--error" role="alert">
           {error}
@@ -42,6 +52,7 @@ export function Leaderboard({ board, error }: { board: Board | null; error: stri
                   <th scope="row">
                     {row.name}
                     {row.me && <span className="you"> (you)</span>}
+                    {streak(row.days) >= 3 && <span className="streak">{streak(row.days)} in a row</span>}
                   </th>
                   <td className="num">{row.completed}</td>
                   <td className="num">{amountText(row.totalKm, "km")}</td>

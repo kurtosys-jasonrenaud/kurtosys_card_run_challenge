@@ -72,9 +72,11 @@ interface Props {
   /** Start face down and turn over, for a newly revealed card. */
   reveal?: boolean;
   size?: "large" | "small";
+  /** Spin once, for a target just hit. */
+  celebrate?: boolean;
 }
 
-export function PlayingCard({ card, reveal = false, size = "large" }: Props) {
+export function PlayingCard({ card, reveal = false, size = "large", celebrate = false }: Props) {
   const [turned, setTurned] = useState(!reveal);
   useEffect(() => {
     if (!reveal) return;
@@ -84,7 +86,7 @@ export function PlayingCard({ card, reveal = false, size = "large" }: Props) {
 
   return (
     <div
-      className={`pcard pcard--${size}`}
+      className={`pcard pcard--${size}${celebrate ? " is-celebrating" : ""}`}
       role="img"
       aria-label={card ? cardName(card) : "Card not drawn yet"}
     >

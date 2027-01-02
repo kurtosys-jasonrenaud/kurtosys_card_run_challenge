@@ -16,6 +16,8 @@ import {
   isDrawDay,
   localDate,
   logWindow,
+  nextDrawDate,
+  possibleCards,
   rankOf,
   runDays,
   startOfDay,
@@ -215,5 +217,25 @@ describe("checkDraw", () => {
     expect(checkDraw("4C", "2027-01-09", {}, "2027-01-09").ok).toBe(false);
     expect(checkDraw("4C", tue, {}, mon)).toEqual({ ok: false, reason: "future" });
     expect(checkDraw("4C", "2027-02-01", {}, "2027-02-01")).toEqual({ ok: false, reason: "not-draw-day" });
+  });
+});
+
+describe("the deck so far", () => {
+  const mon = "2027-01-04";
+  const tue = "2027-01-05";
+
+  it("takes drawn cards out, and 8s, 9s and 10s after one of them", () => {
+    expect(possibleCards(mon, {})).toHaveLength(54);
+    const after = possibleCards(tue, { [mon]: "9S" });
+    expect(after).toHaveLength(54 - 12);
+    expect(after.some((c) => ["8", "9", "10"].includes(rankOf(c)))).toBe(false);
+    expect(possibleCards(tue, { [mon]: "3S" })).toHaveLength(53);
+  });
+
+  it("finds the next draw still waiting for a card", () => {
+    expect(nextDrawDate({}, "2026-12-20")).toBe(mon);
+    expect(nextDrawDate({ [mon]: "3S" }, mon)).toBe(tue);
+    expect(nextDrawDate({}, "2027-01-09")).toBe("2027-01-11");
+    expect(nextDrawDate({}, "2027-02-01")).toBeNull();
   });
 });

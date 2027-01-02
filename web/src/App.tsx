@@ -4,6 +4,7 @@ import { cardName } from "./format.ts";
 import { Admin } from "./pages/Admin.tsx";
 import { Calendar } from "./pages/Calendar.tsx";
 import { ChooseName, Join } from "./pages/Join.tsx";
+import { Deck } from "./pages/Deck.tsx";
 import { Leaderboard } from "./pages/Leaderboard.tsx";
 import { Privacy } from "./pages/Privacy.tsx";
 import { Profile } from "./pages/Profile.tsx";
@@ -145,6 +146,7 @@ export function App() {
       <>
         <Join board={board} />
         <Leaderboard board={board} error={boardError} />
+        <Deck board={board} />
       </>
     );
   }
@@ -170,6 +172,7 @@ export function App() {
       <>
         <Today me={me} setMe={setMe} />
         <Leaderboard board={board} error={boardError} />
+        <Deck board={board} />
         <Calendar me={me} setMe={setMe} />
       </>
     );

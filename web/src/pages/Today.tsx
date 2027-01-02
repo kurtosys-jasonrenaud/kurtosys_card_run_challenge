@@ -15,7 +15,7 @@ import {
   weekday,
 } from "@card-run/shared/rules";
 import { levelOn } from "@card-run/shared/score";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import type { PageProps } from "../App.tsx";
 import { type Card, type Me, api } from "../api.ts";
 import { LEVEL_LABELS, STATUS_LABELS, amountText, cardNote, longDate, shortDate, targetText } from "../format.ts";
@@ -30,6 +30,21 @@ function useReveal(drawDate: string | null, card: Card | undefined) {
     if (card) localStorage.setItem(key, "1");
   }, [card, key]);
   return reveal;
+}
+
+/** True for a moment when the target goes from not done to done while the page is open. */
+function useCelebrate(done: boolean) {
+  const was = useRef(done);
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    const justDone = done && !was.current;
+    was.current = done;
+    if (!justDone) return;
+    setOn(true);
+    const timer = setTimeout(() => setOn(false), 1400);
+    return () => clearTimeout(timer);
+  }, [done]);
+  return on;
 }
 
 const runLabel = (drawDate: string, today: string) => {
@@ -219,6 +234,7 @@ export function Today({ me, setMe }: PageProps) {
   const heroReveal = useReveal(heroDraw, heroCard);
   const nextReveal = useReveal(nextDraw, nextCard);
   const result = me.score.targets.find((t) => t.drawDate === currentDraw);
+  const celebrate = useCelebrate(result?.status === "met" || result?.status === "caught-up");
   const strava = useStrava(me);
   const heroDays = heroDraw && !isMonday ? runDays(heroDraw) : [];
 
@@ -238,7 +254,7 @@ export function Today({ me, setMe }: PageProps) {
             {title || kicker}
           </h2>
 
-          {started && !finished && <PlayingCard card={heroCard ?? null} reveal={heroReveal} />}
+          {started && !finished && <PlayingCard card={heroCard ?? null} reveal={heroReveal} celebrate={celebrate} />}
           {!started && <PlayingCard card={null} />}
 
           {started && !finished && heroDraw && heroCard && (
@@ -247,7 +263,7 @@ export function Today({ me, setMe }: PageProps) {
               <Target me={me} drawDate={heroDraw} card={heroCard} />
               {!isMonday && result && result.target.kind !== "rest" && (
                 <>
-                  <p className={`progress progress--${result.status}`}>
+                  <p className={`progress progress--${result.status}`} role="status">
                     {result.sameDay > 0
                       ? `${amountText(result.sameDay, result.target.unit)} added. ${STATUS_LABELS[result.status]}.`
                       : "Nothing added yet."}

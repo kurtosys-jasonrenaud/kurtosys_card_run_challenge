@@ -1265,3 +1265,158 @@ tbody th {
   font-size: 0.875rem;
   color: var(--cloud);
 }
+
+/* The deck: all 54 cards, drawn ones turned over */
+
+.band--night .lede,
+.band--night .small {
+  color: var(--cloud);
+}
+
+.deck {
+  display: grid;
+  gap: 0.3rem;
+  margin: 1.25rem 0 0.5rem;
+}
+
+.deck-row {
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  gap: 0.2rem;
+}
+
+.deck-suit {
+  align-self: center;
+  text-align: center;
+  font-size: 1rem;
+  color: var(--white);
+}
+
+.deck-card {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 5 / 7;
+  border-radius: 0.2rem;
+  background: var(--white);
+  color: var(--night);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.deck-row--red .deck-card {
+  color: var(--cardRed);
+}
+
+.deck-card--joker {
+  grid-column: span 3;
+  aspect-ratio: auto;
+  padding: 0.35rem 0;
+}
+
+/* Turned over: the card back, with its rank hidden */
+.deck-card.is-drawn {
+  background: var(--blue);
+  color: transparent;
+  box-shadow: inset 0 0 0 2px rgb(217 227 251 / 0.5);
+}
+
+@media (min-width: 30rem) {
+  .deck-card {
+    font-size: 0.8125rem;
+  }
+}
+
+.odds {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 0 0 0.75rem;
+}
+
+.odds div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+}
+
+.odds dt {
+  font-size: 0.875rem;
+  color: var(--cloud);
+}
+
+.odds dd {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 600;
+  color: var(--green);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Leaderboard extras */
+
+.office-total {
+  font-size: 1.125rem;
+}
+
+.streak {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: var(--cloud);
+  color: var(--night);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  vertical-align: 0.1em;
+}
+
+.is-me .streak {
+  background: var(--green);
+}
+
+/* A target just hit: the card spins once and a green ring spreads out */
+
+.pcard {
+  position: relative;
+}
+
+.pcard.is-celebrating .pcard-inner {
+  animation: card-spin 0.9s cubic-bezier(0.2, 0.75, 0.25, 1);
+}
+
+.pcard.is-celebrating::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 6cqw;
+  pointer-events: none;
+  animation: card-ring 1.2s ease-out;
+}
+
+@keyframes card-spin {
+  from {
+    transform: rotateY(0deg);
+  }
+  to {
+    transform: rotateY(360deg);
+  }
+}
+
+@keyframes card-ring {
+  from {
+    box-shadow: 0 0 0 0 rgb(49 255 156 / 0.8);
+  }
+  to {
+    box-shadow: 0 0 0 1.5rem rgb(49 255 156 / 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pcard.is-celebrating .pcard-inner,
+  .pcard.is-celebrating::after {
+    animation: none;
+  }
+}

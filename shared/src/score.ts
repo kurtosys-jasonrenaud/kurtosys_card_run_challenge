@@ -120,3 +120,14 @@ export function rank<T extends { name: string; completed: number }>(rows: T[]) {
     rank: 1 + sorted.filter((other) => other.completed > row.completed).length,
   }));
 }
+
+/** Targets completed in a row, counting back from the latest. Open targets and rest days do not break it. */
+export function streak(days: Record<string, Status>): number {
+  let count = 0;
+  for (const date of Object.keys(days).sort().reverse()) {
+    const status = days[date];
+    if (status === "met" || status === "caught-up") count++;
+    else if (status !== "open" && status !== "rest") break;
+  }
+  return count;
+}

@@ -194,3 +194,11 @@ export function checkDraw(card: Card, drawDate: string, draws: Draws, today: str
   }
   return { ok: true };
 }
+
+/** Cards that could come up on `drawDate`, after taking out drawn cards and applying the redraw rule. */
+export const possibleCards = (drawDate: string, draws: Draws) =>
+  DECK.filter((card) => checkDraw(card, drawDate, draws, drawDate).ok);
+
+/** The next draw day still waiting for its card, from `today` on, or null when every card is in. */
+export const nextDrawDate = (draws: Draws, today: string) =>
+  drawDays().find((date) => date >= today && !draws[date]) ?? null;
